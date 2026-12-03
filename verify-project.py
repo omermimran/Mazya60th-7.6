@@ -74,7 +74,7 @@ def order_document(order, files, graph):
     return "\n".join(rows) + "\n"
 
 
-def audit_axioms(order, olean_overlay=None):
+def audit_axioms(order, olean_overlay=None, *, lean_env=None):
     imports = "\n".join(f"import {module}" for module in order)
     names = ", ".join(f"{TICK}{module}" for module in order)
     audit = f"""{imports}
@@ -103,12 +103,67 @@ run_cmd do
     with TemporaryDirectory(prefix="mazya-axioms-") as directory:
         path = Path(directory, "Audit.lean")
         path.write_text(audit)
+        if lean_env is not None:
+            return run("lean", "-j1", str(path), env=lean_env, capture=True)
         if olean_overlay is None:
             run("lake", "env", "lean", "-j1", str(path))
         else:
             run("lake", "env", "bash", "-c",
                 'export LEAN_PATH="$1:$LEAN_PATH"; exec lean -j1 "$2"',
                 "bash", str(olean_overlay), str(path))
+
+
+def manual_verify(order, files, graph, report):
+    """Compile fresh project artifacts while reusing pinned dependency artifacts."""
+    report.parent.mkdir(parents=True, exist_ok=True)
+    report.write_text(
+        "# Manual Lean compilation report\n\n"
+        f"Lean toolchain: `{(ROOT / 'lean-toolchain').read_text().strip()}`\n\n"
+        "Project artifacts start in an empty temporary directory. "
+        "Only external dependency artifacts are reused. "
+        "Modules run serially with `lean -j1`.\n\n"
+        "| # | Module | Result | Seconds | Peak RSS (KiB) |\n"
+        "| --: | --- | --- | ---: | ---: |\n"
+    )
+
+    def append(value):
+        with report.open("a") as stream:
+            stream.write(value)
+
+    lake_path = run("lake", "env", "printenv", "LEAN_PATH", capture=True).strip()
+    external = [str(path) for entry in lake_path.split(os.pathsep) if entry
+                and (path := (ROOT / entry).resolve()) != ROOT
+                and not path.is_relative_to(BUILD.resolve())]
+    with TemporaryDirectory(prefix="mazya-manual-") as directory:
+        overlay = Path(directory)
+        artifacts = overlay / "oleans"
+        artifacts.mkdir()
+        env = ENV | {"LEAN_PATH": os.pathsep.join([str(artifacts), *external])}
+        compiled = set()
+        for index, module in enumerate(order, 1):
+            assert set(graph[module]) <= compiled
+            artifact = artifacts.joinpath(*module.split(".")).with_suffix(".olean")
+            artifact.parent.mkdir(parents=True, exist_ok=True)
+            metrics = overlay / "metrics"
+            print(f"[{index}/{len(order)}] {module}", flush=True)
+            with (overlay / "compile.log").open("w") as log:
+                result = subprocess.run(
+                    ["/usr/bin/time", "-f", "%e %M", "-o", str(metrics),
+                     "lean", "-j1", "-o", str(artifact), str(files[module])],
+                    cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT,
+                )
+            seconds, rss = metrics.read_text().splitlines()[-1].split()
+            passed = result.returncode == 0 and artifact.is_file()
+            append(f"| {index} | `{module}` | {'Pass' if passed else 'Fail'} | {seconds} | {rss} |\n")
+            if not passed:
+                append("\n```text\n" + (overlay / "compile.log").read_text(errors="replace")[-12000:]
+                       + "\n```\n")
+                raise SystemExit(f"Compilation failed for {module}. See {report}.")
+            compiled.add(module)
+        append(f"\nCompiled all {len(compiled)} project modules from source.\n")
+        audit = audit_axioms(order, lean_env=env)
+        append(f"\nAxiom audit passed. {audit.strip()}\n")
+        print(audit.strip(), flush=True)
 
 
 def main():
@@ -119,7 +174,11 @@ def main():
                         help="audit currently compiled modules without rebuilding")
     parser.add_argument("--olean-overlay", type=Path,
                         help="extra compiled artifacts to prefer in audit-only mode")
+    parser.add_argument("--manual-report", type=Path,
+                        help="compile serially in a fresh directory and write a Markdown report")
     args = parser.parse_args()
+    if args.manual_report is not None and (args.audit_only or args.write_order):
+        parser.error("--manual-report is a separate verification mode")
     if args.olean_overlay is not None and not args.audit_only:
         parser.error("--olean-overlay requires --audit-only")
     if args.olean_overlay is not None:
@@ -144,6 +203,10 @@ def main():
         return
     if not order_path.exists() or order_path.read_text() != document:
         raise SystemExit("BUILD_ORDER.md is stale. Run verify-project.py --write-order.")
+
+    if args.manual_report is not None:
+        manual_verify(order, files, graph, args.manual_report.resolve())
+        return
 
     if args.audit_only:
         audit_axioms(order, args.olean_overlay)

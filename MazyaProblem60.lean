@@ -3,8 +3,8 @@ import MazyaDirectLocalization
 import MazyaDirectSobolevNorm
 
 /-! The direct proof of the four equivalent formulations of Maz'ya's Problem 60. -/
-open MeasureTheory
-open scoped ENNReal
+open Set MeasureTheory
+open scoped ENNReal MeasureTheory
 
 noncomputable section
 namespace Mazya60.DirectTarget
@@ -66,7 +66,55 @@ theorem problem60_last_coordinate (n : ℕ) (hn : 3 < n) (a : E n → ℝ) (ha :
       HasFiniteBound (fourierBound ⟨n-1, by omega⟩ a) :=
   (problem60_sobolev n hn ⟨n-1, by omega⟩ a ha).1
 
+/-- The four bounds for the Sobolev formulation depend only on the
+coefficient's Lebesgue almost-everywhere equivalence class. -/
+theorem problem60_bounds_congr_ae {n : ℕ} (i : Fin n) {a b : E n → ℝ}
+    (hab : a =ᵐ[volume] b) (C : ℝ≥0∞) :
+    sobolevStrongBound i a C = sobolevStrongBound i b C ∧
+    fourierBound i a C = fourierBound i b C ∧
+    weakBound i a C = weakBound i b C ∧
+    capacityBound i a C = capacityBound i b C := by
+  have hm (K : Set (E n)) : mass a K = mass b K :=
+    lintegral_congr_ae ((ae_restrict_of_ae hab).mono fun x hx => by dsimp only; rw [hx])
+  have ht (K : Set (E n)) (ξ : E n) :
+      restrictedTransform a K ξ = restrictedTransform b K ξ :=
+    integral_congr_ae ((ae_restrict_of_ae hab).mono fun x hx => by dsimp only; rw [hx])
+  have he (K : Set (E n)) : restrictedEnergy i a K = restrictedEnergy i b K :=
+    lintegral_congr fun ξ => by rw [ht K ξ]
+  have hs (u : Test n) :
+      (∫⁻ x, ENNReal.ofReal ((a x * D i u.1 x)^2)) =
+      ∫⁻ x, ENNReal.ofReal ((b x * D i u.1 x)^2) :=
+    lintegral_congr_ae (hab.mono fun x hx => by dsimp only; rw [hx])
+  exact ⟨by simp only [sobolevStrongBound, hs],
+    by simp only [fourierBound, locallySquareIntegrable, hm, he],
+    by simp only [weakBound, hm], by simp only [capacityBound, hm]⟩
+
+/-- The Sobolev characterization for real Lebesgue-measurable coefficients.
+`AEMeasurable a volume` expresses measurability for completed Lebesgue measure. -/
+theorem problem60_sobolev_lebesgue (n : ℕ) (hn : 3 < n) (i : Fin n)
+    (a : E n → ℝ) (ha : AEMeasurable a volume) :
+    (HasFiniteBound (sobolevStrongBound i a) ↔ HasFiniteBound (fourierBound i a)) ∧
+    (HasFiniteBound (sobolevStrongBound i a) ↔ HasFiniteBound (weakBound i a)) ∧
+    (HasFiniteBound (sobolevStrongBound i a) ↔ HasFiniteBound (capacityBound i a)) := by
+  let b := ha.mk a
+  have hc := problem60_bounds_congr_ae i ha.ae_eq_mk
+  have hs : sobolevStrongBound i a = sobolevStrongBound i b := funext fun C => (hc C).1
+  have hf : fourierBound i a = fourierBound i b := funext fun C => (hc C).2.1
+  have hw : weakBound i a = weakBound i b := funext fun C => (hc C).2.2.1
+  have hp : capacityBound i a = capacityBound i b := funext fun C => (hc C).2.2.2
+  rw [hs, hf, hw, hp]
+  exact problem60_sobolev n hn i b ha.measurable_mk
+
+/-- Problem 60 in the last coordinate for real Lebesgue-measurable coefficients. -/
+theorem problem60_last_coordinate_lebesgue (n : ℕ) (hn : 3 < n)
+    (a : E n → ℝ) (ha : AEMeasurable a volume) :
+    HasFiniteBound (sobolevStrongBound ⟨n-1, by omega⟩ a) ↔
+      HasFiniteBound (fourierBound ⟨n-1, by omega⟩ a) :=
+  (problem60_sobolev_lebesgue n hn ⟨n-1, by omega⟩ a ha).1
+
 end Mazya60.DirectTarget
 #print axioms Mazya60.DirectTarget.problem60
 
 #print axioms Mazya60.DirectTarget.problem60_last_coordinate
+
+#print axioms Mazya60.DirectTarget.problem60_last_coordinate_lebesgue

@@ -90,3 +90,31 @@ with the three Section 3 sources newer than their cached artifacts and
 continuing through every dependent. The audit-only pass imported all 50
 modules and checked 804 project declarations against the axiom allowlist.
 It passed. The current sources also passed `git diff --check`.
+
+## Fresh manual compilation
+
+A subsequent serial run compiled all 50 project modules from source in an
+empty temporary artifact directory, with the standard project build directory
+excluded from the Lean search path. It reused the pinned external dependency
+artifacts. The axiom audit passed for all 804 project declarations.
+
+Run `./verify-project.py --manual-report COMPILATION_REPORT.md` to reproduce
+the compilation and audit without invoking `lake build`. The
+[compilation report](COMPILATION_REPORT.md) lists the result, elapsed time,
+and peak memory for every module.
+
+## Lebesgue-measurable coefficients
+
+`problem60_last_coordinate_lebesgue` and `problem60_sobolev_lebesgue`
+assume `AEMeasurable a volume`, the measurability condition for completed
+Lebesgue measure. The proof transfers all four bounds to a Borel
+representative by almost-everywhere equality and preserves their constants.
+
+The serial build compiled the first 48 modules from source. After correcting
+three pointwise rewrites in the new proof, the final theorem and its root
+import compiled serially with those fresh dependencies. The full axiom
+audit passed for 812 project declarations.
+
+A subsequent clean manual compilation passed for all 50 modules in a single
+serial run, including the Lebesgue-measurable theorem. The audit again passed
+for 812 declarations. See the updated [compilation report](COMPILATION_REPORT.md).
