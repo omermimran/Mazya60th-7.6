@@ -1,5 +1,6 @@
 import MazyaHeatSliceFourier
 import Mathlib.Analysis.Fourier.Convolution
+import Mathlib.Analysis.Fourier.LpSpace
 
 /-!
 # Concrete Bessel convolution energy on Schwartz functions
@@ -11,7 +12,7 @@ are separate subsequent steps.
 -/
 
 open MeasureTheory Real
-open scoped FourierTransform ComplexInnerProductSpace
+open scoped FourierTransform ComplexInnerProductSpace ContDiff
 noncomputable section
 namespace Mazya60.Fourier
 
@@ -57,6 +58,53 @@ theorem mixed_parseval {n : ℕ} {f : Bessel.E n → ℂ}
         (FourierTransform.fourier g : Bessel.E n → ℂ) x) at h
   rw [← SchwartzMap.fourierInv_coe, FourierTransform.fourierInv_fourier_eq] at h
   exact h
+
+/-- On an integrable L² input the classical Fourier integral agrees
+almost everywhere with the Plancherel transform. -/
+theorem fourier_integral_ae_eq_plancherel {n : ℕ} {f : Bessel.E n → ℂ}
+    (hf : Integrable f) (hf₂ : MemLp f 2) :
+    FourierTransform.fourier f =ᵐ[volume]
+      (FourierTransform.fourier hf₂.toLp : Bessel.E n → ℂ) := by
+  let V := Bessel.E n
+  let v := hf₂.toLp
+  let vhat : Lp ℂ 2 (volume : Measure V) := FourierTransform.fourier v
+  have hfc : Continuous (FourierTransform.fourier f) := by
+    have h₁ : MemLp f 1 := memLp_one_iff_integrable.mpr hf
+    rw [← Lp.fourierTransform_toLp h₁]
+    exact (Lp.fourierTransform h₁.toLp).continuous
+  apply ae_eq_of_integral_contDiff_smul_eq hfc.locallyIntegrable
+    ((Lp.memLp vhat).locallyIntegrable (by norm_num))
+  intro g hg hgc
+  let ψ : SchwartzMap V ℂ :=
+    (hgc.comp_left Complex.ofRealCLM.map_zero).toSchwartzMap
+      (show ContDiff ℝ ∞ (Complex.ofRealCLM ∘ g) from Complex.ofRealCLM.contDiff.comp hg)
+  have hψ (x : V) : ψ x = (g x : ℂ) := rfl
+  have hp := VectorFourier.integral_bilin_fourierIntegral_eq_flip
+    (ContinuousLinearMap.mul ℂ ℂ) (μ := (volume : Measure V))
+    (ν := (volume : Measure V)) (L := innerₗ V) continuous_fourierChar
+    continuous_inner hf ψ.integrable
+  simp only [flip_innerₗ] at hp
+  change (∫ x : V, FourierTransform.fourier f x * ψ x) =
+    ∫ x : V, f x * FourierTransform.fourier (ψ : V → ℂ) x at hp
+  have hd := congrArg (fun T : TemperedDistribution V ℂ => T ψ)
+    (Lp.fourier_toTemperedDistribution_eq v)
+  change (FourierTransform.fourier (v : TemperedDistribution V ℂ)) ψ =
+    (vhat : TemperedDistribution V ℂ) ψ at hd
+  rw [TemperedDistribution.fourier_apply, Lp.toTemperedDistribution_apply,
+    Lp.toTemperedDistribution_apply] at hd
+  have hreplace : (∫ x : V, f x * FourierTransform.fourier (ψ : V → ℂ) x) =
+      ∫ x : V, FourierTransform.fourier ψ x • v x := by
+    apply integral_congr_ae
+    filter_upwards [hf₂.coeFn_toLp] with x hx
+    change v x = f x at hx
+    rw [hx, SchwartzMap.fourier_coe]
+    exact mul_comm _ _
+  calc
+    (∫ x : V, g x • FourierTransform.fourier f x) =
+        ∫ x : V, FourierTransform.fourier f x * ψ x := by
+      apply integral_congr_ae
+      exact Filter.Eventually.of_forall fun x => by rw [hψ, ← Complex.real_smul, mul_comm]
+    _ = _ := hp.trans (hreplace.trans (hd.trans (by simp [hψ, Complex.real_smul])))
 
 /-- Scalar algebra for the nonnegative multiplier. -/
 theorem inner_real_mul_self (m : ℝ) (z : ℂ) :
@@ -136,3 +184,4 @@ end Mazya60.Fourier
 #print axioms Mazya60.Fourier.spectral_energy_integrable
 #print axioms Mazya60.Fourier.spectral_energy_le
 #print axioms Mazya60.Fourier.convolution_energy_nonneg
+#print axioms Mazya60.Fourier.fourier_integral_ae_eq_plancherel
