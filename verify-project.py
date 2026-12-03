@@ -74,7 +74,7 @@ def order_document(order, files, graph):
     return "\n".join(rows) + "\n"
 
 
-def audit_axioms(order):
+def audit_axioms(order, olean_overlay=None):
     imports = "\n".join(f"import {module}" for module in order)
     names = ", ".join(f"{TICK}{module}" for module in order)
     audit = f"""{imports}
@@ -103,14 +103,29 @@ run_cmd do
     with TemporaryDirectory(prefix="mazya-axioms-") as directory:
         path = Path(directory, "Audit.lean")
         path.write_text(audit)
-        run("lake", "env", "lean", "-j1", str(path))
+        if olean_overlay is None:
+            run("lake", "env", "lean", "-j1", str(path))
+        else:
+            run("lake", "env", "bash", "-c",
+                'export LEAN_PATH="$1:$LEAN_PATH"; exec lean -j1 "$2"',
+                "bash", str(olean_overlay), str(path))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write-order", action="store_true",
                         help="regenerate BUILD_ORDER.md and exit")
+    parser.add_argument("--audit-only", action="store_true",
+                        help="audit currently compiled modules without rebuilding")
+    parser.add_argument("--olean-overlay", type=Path,
+                        help="extra compiled artifacts to prefer in audit-only mode")
     args = parser.parse_args()
+    if args.olean_overlay is not None and not args.audit_only:
+        parser.error("--olean-overlay requires --audit-only")
+    if args.olean_overlay is not None:
+        args.olean_overlay = args.olean_overlay.resolve()
+        if not args.olean_overlay.is_dir():
+            parser.error("--olean-overlay must name a directory")
 
     files = sources()
     config = tomllib.loads((ROOT / "lakefile.toml").read_text())
@@ -129,6 +144,10 @@ def main():
         return
     if not order_path.exists() or order_path.read_text() != document:
         raise SystemExit("BUILD_ORDER.md is stale. Run verify-project.py --write-order.")
+
+    if args.audit_only:
+        audit_axioms(order, args.olean_overlay)
+        return
 
     run("lake", "--version")
     run("lake", "clean", config["name"])

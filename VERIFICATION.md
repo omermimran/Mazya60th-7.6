@@ -42,17 +42,51 @@ finiteness, necessity, scaling, and both weak-capacity implications.
 
 ## Mathematical status
 
-| Part | Verified or available | Remaining |
-| --- | --- | --- |
-| Test space | Both concrete definitions use `ContDiff ℝ ∞` and compact support. The Euclidean target has a smooth admissible cutoff on each compact set, finite test energy, and finite capacity. | Identify the Bessel energy with an equivalent conventional `W²,²` norm. |
-| Capacity and weak bounds | `MazyaDirectTarget` proves strong-to-capacity, strong-to-weak, weak-to-capacity, capacity-to-weak, and local square integrability from finite capacity domination. The graph has no local imports of either concrete test-space module. | Restricted Fourier duality and strong sufficiency. |
-| Kernel | The differentiated Bessel kernel has size and difference estimates, is integrable, and has the stated Fourier multiplier. The convolution energy identity is proved for Schwartz inputs. | Extend the energy calculation to the actual weighted operator. |
-| Section 3.1 | The modified maximal function is measurable and satisfies the real-radius comparison, subadditivity, bounded-density bound, and weak type `(1,1)` by Vitali covering. | The high/low split and weak type `(2,2)` transfer are proved for the concrete maximal operator under the two restricted input estimates. Derive those inputs for actual kernel indicators and integrate the resulting distribution bound. The Gram helpers still require the Gram representation as a hypothesis. |
-| Section 3.2 | `ball_doubling_shell_sum` obtains the doubling radius from ball growth and positive initial mass. The finite change of truncated integrals, the dyadic far-field oscillation, and measurability of the supremum over all positive radii have checked proofs. The truncation and oscillation lemmas take kernel slice integrability as a hypothesis. | Derive slice integrability for the bounded-density kernel, assemble the local average estimate, and prove the pointwise and integrated Cotlar inequalities. |
-| Sections 3.3–3.4 | Null spheres for Haar densities, finite prescribed-mass allocation, cell disjointness, and preservation of the union are proved. A mass-matched atom and cell satisfy the pointwise cancellation estimate and the integrated exterior estimate under growth, size, and regularity. The intervening annulus has a separate size bound. | Sum the error for the finite family, use Cotlar for signed testing, prove weak type for the atomic potential, and pass to functions by atomic approximation. |
-| Section 3.5 | The power integrals and scalar interpolation calculations are available. | Distribution estimates for functions, Fubini, and the duality and interpolation steps yielding strong `L²`. |
+| Module | Verified result |
+| --- | --- |
+| `MazyaDirectTarget` | The corrected smooth compactly supported test space, finite energy and capacity, necessity, and the exact implications between capacity and the weak bound. |
+| `MazyaDirectTesting` | The exact Section 3 `RestrictedTestingGoal` through the maximal estimate, doubling scales, Cotlar, finite atomic cancellation and approximation, interpolation, and duality. The bound depends on the dimension and growth exponent through the declared constant. |
+| `MazyaDirectBesselKernel`, `MazyaConvolutionEnergy`, `MazyaDirectWeightedBessel` | Kernel size, difference estimates, symmetry, measurability, positivity, the Fourier quadratic form for bounded integrable inputs, and the concrete application of restricted testing. The application takes ball growth and diagonal testing as inputs. |
+| `MazyaDirectCapacityGrowth`, `MazyaDirectCapacityTesting` | Ball growth for translates of a fixed compact support template and the diagonal testing constant `4 * A.toReal`, derived from capacity domination. These discharge the weighted operator application's two inputs. |
+| `MazyaDirectSobolevFourier`, `MazyaDirectBesselDensity`, `MazyaDirectRestrictedEnergy` | Fourier symbols for the test derivatives and Bessel energy, density of the real Bessel test images in Lebesgue `L²`, and both Fourier dual estimates for square-integrable real densities. |
+| `MazyaDirectLocalStrong`, `MazyaDirectLocalTruncation` | Density-independent strong bounds on translated compact supports, and monotone removal of the density bound on unit balls. |
+| `MazyaDirectCutoffs`, `MazyaDirectLocalization` | Cutoff product and energy estimates, localization by averaging over centers, and the exact dimension-uniform `QuantitativeGoal`. The proof includes the zero-capacity-bound case. Averaging uses Tonelli and Haar translation invariance in place of the manuscript's lattice sum. |
+| `MazyaDirectFourierCapacity` | The Fourier-to-capacity implication with constant `J`, the capacity-to-Fourier implication with constant `4*A`, and the strong-to-Fourier implication with the original squared strong constant. The bounded density limit uses dominated convergence for the Fourier integral and Fatou's lemma. |
+| `MazyaDirectSobolevNorm`, `MazyaProblem60` | The exact `Problem60Goal`, an equivalent formulation using the conventional ordered-coordinate Sobolev norm, and the explicit criterion for the last coordinate in Maz'ya's Problem 60. |
 
-The propositions `RestrictedTestingGoal`, `QuantitativeGoal`, and
-`Problem60Goal` in `MazyaDirectTarget` remain open. The older
-`energy_bound_conditional_T1` explicitly takes a testing theorem as a
-hypothesis and is separate from the direct proof.
+The older `energy_bound_conditional_T1` is a conditional theorem. The direct
+proof establishes `restrictedTesting`, `quantitative`, and `problem60`
+from their stated hypotheses. Their axiom printouts list only `propext`,
+`Classical.choice`, and `Quot.sound`.
+
+The question in the original paper is the last-coordinate multiplier
+inequality with the `W²,²` norm on smooth compactly supported tests and
+dimension greater than three. The source uses that norm, while the manuscript
+uses the Bessel norm. `sobolevEnergy_comparison` proves the comparison and
+`problem60_last_coordinate` applies it to the actual coordinate in the
+question. [Maz'ya's original problem, §7.6](https://link.springer.com/content/pdf/10.1007%2Fs00020-018-2460-8.pdf#page=31)
+
+## Targeted verification of the completed development
+
+The current `BUILD_ORDER.md` records the import graph and all 50 modules.
+Changed modules and their dependents were compiled in dependency order using
+one `lean -j1` process at a time. The session used a temporary artifact
+overlay above the existing dependency artifacts. The editor Lean server was
+left stopped. A fresh clean rebuild of all 50 modules was deferred for this
+pass.
+
+To check the axioms of an already built project without rebuilding, run
+
+```sh
+./verify-project.py --audit-only
+```
+
+Add `--olean-overlay PATH` when the targeted checks wrote updated artifacts to
+a separate directory. The default verifier invocation still performs a clean
+full-project build and audit.
+
+The final freshness pass recompiled 24 modules in topological order, starting
+with the three Section 3 sources newer than their cached artifacts and
+continuing through every dependent. The audit-only pass imported all 50
+modules and checked 804 project declarations against the axiom allowlist.
+It passed. The current sources also passed `git diff --check`.

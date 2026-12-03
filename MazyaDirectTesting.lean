@@ -31,7 +31,8 @@ theorem restrictedTesting : DirectTarget.RestrictedTestingGoal := by
     exact withDensity_mono (Eventually.of_forall hb)
   have hμS : μ (tsupport w)ᶜ = 0 := by
     rw [hμ, withDensity_apply _ (isClosed_tsupport _).measurableSet.compl]
-    exact lintegral_eq_zero_of_ae (by
+    rw [lintegral_eq_zero_iff hw]
+    exact (by
       filter_upwards [ae_restrict_mem (isClosed_tsupport w).measurableSet.compl] with x hx
       exact image_eq_zero_of_notMem_tsupport hx)
   let a := ∫ x, |f x|^2 ∂μ
@@ -145,8 +146,8 @@ theorem restrictedTesting : DirectTarget.RestrictedTestingGoal := by
   have hlev : ∀ᶠ h in 𝓝[Set.Ioi H] H, (∫ x, |directApply μ K f x|^2 ∂μ) ≤ (C₀*h)^2*a := by
     filter_upwards [self_mem_nhdsWithin] with h hh
     exact test h hh
-  have ht := le_of_tendsto hlim hlev
-  simpa only [directApply, sq_abs] using ht
+  have ht := ge_of_tendsto hlim hlev
+  simpa only [directApply, a, H, sq_abs] using ht
 
 end Mazya60.Direct
 #print axioms Mazya60.Direct.restrictedTesting
