@@ -1,11 +1,14 @@
 import Mathlib
 import MazyaTail
+import MazyaDirectCotlar
+import MazyaDirectAllocation
 
 /-! Version 2, section 3.3: the distribution argument for the atomic step.
 The exceptional-set assembly accepts the integral error and signed testing
 bounds as hypotheses. The single-cell estimates below derive the cancellation
 and annular errors directly from kernel control and growth. -/
-open Set MeasureTheory
+open Set MeasureTheory Filter
+open scoped ENNReal BigOperators
 noncomputable section
 namespace Mazya60.Direct
 
@@ -275,6 +278,353 @@ theorem atomic_intervening_annulus [MetricSpace X] (μ : Measure X) [IsFiniteMea
       field_simp [hr.ne']
       <;> ring
 
+/-- The far-only test at a point in a cell differs from the truncation
+centered at that point by an integrable intervening annulus. -/
+theorem atomic_cell_test_pointwise [MetricSpace X] [BorelSpace X]
+    (μ : Measure X) [IsFiniteMeasure μ]
+    (K : X → X → ℝ) (c y : X) (F : Set X) (hF : MeasurableSet F)
+    (d : ℕ) {r C G : ℝ} (hr : 0 < r) (hC : 0 ≤ C)
+    (hy : y ∈ Metric.ball c r) (hi : Integrable (K y) μ)
+    (hgrowth : ∀ s > 0, μ.real (Metric.ball y s) ≤ G * s^d)
+    (hsize : ∀ z ≠ y, |K y z| ≤ C / (dist z y)^d) :
+    |indicatorIntegral μ K (F \ Metric.ball c (2*r)) y| ≤
+      |truncatedIndicator μ K F r y| + C * G * (3 : ℝ)^d := by
+  let S := F \ Metric.ball y r
+  let U := F \ Metric.ball c (2*r)
+  have hy' : dist y c < r := hy
+  have hinner : Metric.ball y r ⊆ Metric.ball c (2*r) := by
+    intro z hz
+    have hz' : dist z y < r := hz
+    change dist z c < 2*r
+    linarith [dist_triangle z y c, hy', hz']
+  have houter : Metric.ball c (2*r) ⊆ Metric.ball y (3*r) := by
+    intro z hz
+    have hz' : dist z c < 2*r := hz
+    have ht := dist_triangle z c y
+    rw [dist_comm c y] at ht
+    change dist z y < 3*r
+    linarith [ht, hy', hz']
+  have hUS : U ⊆ S := sdiff_subset_sdiff_right hinner
+  have hD : S \ U ⊆ Metric.ball y (3*r) := by
+    intro z hz
+    apply houter
+    by_contra h
+    exact hz.2 ⟨hz.1.1, h⟩
+  have hmass : μ.real (S \ U) ≤ G * (3*r)^d :=
+    (ENNReal.toReal_mono (measure_ne_top μ _)
+      (measure_mono hD)).trans (hgrowth _ (by positivity))
+  have hnorm := norm_setIntegral_le_of_norm_le_const (μ := μ) (s := S \ U)
+    (f := K y) (C := C / r^d) (measure_lt_top μ _) (by
+      intro z hz
+      have hd : r ≤ dist z y := le_of_not_gt hz.1.2
+      have hne : z ≠ y := by
+        intro he
+        rw [he, dist_self] at hd
+        exact hr.not_ge hd
+      rw [Real.norm_eq_abs]
+      exact (hsize z hne).trans (div_le_div_of_nonneg_left hC
+        (pow_pos hr _) (pow_le_pow_left₀ hr.le hd _)))
+  rw [Real.norm_eq_abs, setIntegral_sdiff (hF.diff measurableSet_ball) hi.integrableOn hUS] at hnorm
+  have herror : |(∫ z in S, K y z ∂μ) - ∫ z in U, K y z ∂μ| ≤ C * G * (3 : ℝ)^d := by
+    refine hnorm.trans ((mul_le_mul_of_nonneg_left hmass (by positivity)).trans_eq ?_)
+    rw [mul_pow]
+    field_simp [hr.ne']
+    <;> ring
+  change |∫ z in U, K y z ∂μ| ≤ |∫ z in S, K y z ∂μ| + _
+  calc
+    _ = |(∫ z in S, K y z ∂μ) + ((∫ z in U, K y z ∂μ) - ∫ z in S, K y z ∂μ)| :=
+      congrArg abs (by ring)
+    _ ≤ _ := (abs_add_le _ _).trans (add_le_add le_rfl (by rwa [abs_sub_comm]))
+
+/-- Integrated signed test for the far-only contribution of a single cell. -/
+theorem atomic_cell_signed_test [MetricSpace X] [SecondCountableTopology X] [BorelSpace X]
+    (μ : Measure X) [IsFiniteMeasure μ]
+    (K : X → X → ℝ) (hK : Measurable (Function.uncurry K))
+    (hsym : ∀ x y, K x y = K y x)
+    (hrow : ∀ x, Integrable (K x) μ)
+    {B C G r : ℝ} (hB : 0 ≤ B) (hbound : ∀ x, (∫ y, |K x y| ∂μ) ≤ B)
+    (hC : 0 ≤ C) (hr : 0 < r) (c : X) (d : ℕ)
+    (hgrowth : ∀ x s, 0 < s → μ.real (Metric.ball x s) ≤ G * s^d)
+    (hsize : ∀ x y, y ≠ x → |K x y| ≤ C / (dist y x)^d)
+    (E F : Set X) (hE : MeasurableSet E) (hF : MeasurableSet F)
+    (hsub : E ⊆ Metric.ball c r) :
+    |∫ x in F \ Metric.ball c (2*r), indicatorIntegral μ K E x ∂μ| ≤
+      (∫ x in E, (⨆ s : {s : ℝ // 0 < s},
+        ENNReal.ofReal |truncatedIndicator μ K F s.val x|).toReal ∂μ) +
+        (C * G * (3 : ℝ)^d) * μ.real E := by
+  let U := F \ Metric.ball c (2*r)
+  let T (x : X) := ⨆ s : {s : ℝ // 0 < s}, ENNReal.ofReal |truncatedIndicator μ K F s.val x|
+  let D : ℝ := C * G * (3 : ℝ)^d
+  have hb (x : X) (S : Set X) : |indicatorIntegral μ K S x| ≤ B :=
+    abs_integral_le_integral_abs.trans ((setIntegral_le_integral (hrow x).abs
+      (Eventually.of_forall fun y => abs_nonneg (K x y))).trans (hbound x))
+  have hT (x : X) : T x ≤ ENNReal.ofReal B :=
+    iSup_le fun s => ENNReal.ofReal_le_ofReal (hb x (F \ Metric.ball x s.val))
+  have hTi : Integrable (fun x => (T x).toReal) μ :=
+    (integrable_const B).mono'
+      (measurable_indicator_maximalTruncation μ K hK hrow F hF).ennreal_toReal.aestronglyMeasurable
+      (Eventually.of_forall fun x => by
+        rw [Real.norm_eq_abs, abs_of_nonneg ENNReal.toReal_nonneg, ← ENNReal.toReal_ofReal hB]
+        exact ENNReal.toReal_mono ENNReal.ofReal_ne_top (hT x))
+  have hUm : Measurable (indicatorIntegral μ K U) := by
+    have he : truncatedIndicator μ K U 0 = indicatorIntegral μ K U := by
+      funext x
+      simp [truncatedIndicator, indicatorIntegral]
+    exact he ▸ measurable_truncatedIndicator μ K hK U (hF.diff measurableSet_ball) 0
+  have hUi : Integrable (indicatorIntegral μ K U) μ :=
+    (integrable_const B).mono' hUm.aestronglyMeasurable
+      (Eventually.of_forall fun x => by rw [Real.norm_eq_abs]; exact hb x U)
+  have hm (x : X) (hx : x ∈ E) : |indicatorIntegral μ K U x| ≤ (T x).toReal + D := by
+    have hh := atomic_cell_test_pointwise μ K c x F hF d hr hC (hsub hx) (hrow x)
+      (hgrowth x) (hsize x)
+    have hk : ENNReal.ofReal |truncatedIndicator μ K F r x| ≤ T x :=
+      le_iSup (fun s : {s : ℝ // 0 < s} =>
+        ENNReal.ofReal |truncatedIndicator μ K F s.val x|) ⟨r, hr⟩
+    have ht := ENNReal.toReal_mono (ne_of_lt ((hT x).trans_lt ENNReal.ofReal_ne_top.lt_top)) hk
+    rw [ENNReal.toReal_ofReal (abs_nonneg _)] at ht
+    exact hh.trans (add_le_add ht le_rfl)
+  rw [indicator_pair_swap μ K hK hrow hB hbound hsym U E]
+  have hi := setIntegral_mono_on hUi.abs.integrableOn
+    (hTi.add (integrable_const D)).integrableOn hE hm
+  change _ ≤ ∫ x in E, (T x).toReal + D ∂μ at hi
+  rw [integral_add hTi.integrableOn (integrable_const D), setIntegral_const, smul_eq_mul,
+    mul_comm (μ.real E) D] at hi
+  exact abs_integral_le_integral_abs.trans hi
+
+/-- The full single-cell replacement error outside any set containing
+the allocated ball. Both near and far portions are controlled. -/
+theorem atomic_cell_error [MetricSpace X] [SecondCountableTopology X] [BorelSpace X]
+    (μ : Measure X) [IsFiniteMeasure μ] (K : X → X → ℝ)
+    (hK : Measurable (Function.uncurry K)) (hsym : ∀ x y, K x y = K y x)
+    (hrow : ∀ x, Integrable (K x) μ) {B : ℝ}
+    (hbound : ∀ x, (∫ y, |K x y| ∂μ) ≤ B)
+    (c : X) (E Q : Set X) (hE : MeasurableSet E) (hQ : MeasurableSet Q) (d : ℕ)
+    {a t r C G : ℝ} (ha : 0 ≤ a) (ht : 0 < t) (hr : 0 < r) (hC : 0 ≤ C)
+    (hsub : E ⊆ Metric.ball c r) (hcover : Metric.ball c r ⊆ Q) (hm : μ.real E = a / t)
+    (hgrowth : ∀ s > 0, μ.real (Metric.ball c s) ≤ G * s^d)
+    (hsize : ∀ x y, x ≠ y → |K x y| ≤ C / (dist x y)^d)
+    (hreg : ∀ x y, x ≠ c → dist c y ≤ dist x c / 2 →
+      |K x c - K x y| ≤ C * dist c y / (dist x c)^(d+1)) :
+    (∫ x in Qᶜ, |a * K x c - t *
+      (Metric.ball c (2*r))ᶜ.indicator (indicatorIntegral μ K E) x| ∂μ) ≤
+      2 * (a * C * G * (2 : ℝ)^d) := by
+  let R := Metric.ball c (2*r)
+  let V := Rᶜ.indicator (indicatorIntegral μ K E)
+  let H (x : X) := |a * K x c - t * V x|
+  have hc : Integrable (fun x => K x c) μ := by
+    change Integrable (fun x => K x c) μ
+    exact (hrow c).congr (Eventually.of_forall fun x => hsym c x)
+  have hEm : Measurable (indicatorIntegral μ K E) := by
+    have he : truncatedIndicator μ K E 0 = indicatorIntegral μ K E := by
+      funext x
+      simp [truncatedIndicator, indicatorIntegral]
+    exact he ▸ measurable_truncatedIndicator μ K hK E hE 0
+  have hEi : Integrable (indicatorIntegral μ K E) μ :=
+    (integrable_const B).mono' hEm.aestronglyMeasurable (Eventually.of_forall fun x => by
+      rw [Real.norm_eq_abs]
+      exact abs_integral_le_integral_abs.trans ((setIntegral_le_integral (hrow x).abs
+        (Eventually.of_forall fun y => abs_nonneg (K x y))).trans (hbound x)))
+  have hVi : Integrable V μ := hEi.indicator measurableSet_ball.compl
+  have hHi : Integrable H μ := ((hc.const_mul a).sub (hVi.const_mul t)).abs
+  have hn : (∫ x in Qᶜ ∩ R, H x ∂μ) ≤ a * C * G * (2:ℝ)^d := by
+    have he : (∫ x in Qᶜ ∩ R, H x ∂μ) = ∫ x in Qᶜ ∩ R, |a * K x c| ∂μ := by
+      apply setIntegral_congr_fun (hQ.compl.inter measurableSet_ball)
+      intro x hx
+      have h : x ∉ Rᶜ := fun hxR => hxR hx.2
+      simp [H, V, h]
+    rw [he]
+    have hs : Qᶜ ∩ R ⊆ R \ Metric.ball c r :=
+      fun _ hx => ⟨hx.2, fun hh => hx.1 (hcover hh)⟩
+    have hb := setIntegral_mono_set
+      (s := Qᶜ ∩ R) (t := R \ Metric.ball c r) (hc.const_mul a).abs.integrableOn
+      (Eventually.of_forall fun x => abs_nonneg (a*K x c))
+      (Eventually.of_forall hs)
+    exact hb.trans (atomic_intervening_annulus μ K c d ha hr hC hgrowth (fun x hx => hsize x c hx))
+  have hf : (∫ x in Qᶜ \ R, H x ∂μ) ≤ a * C * G * (2:ℝ)^d := by
+    let H' (x : X) := |a * K x c - t * indicatorIntegral μ K E x|
+    have he : (∫ x in Qᶜ \ R, H x ∂μ) = ∫ x in Qᶜ \ R, H' x ∂μ := by
+      apply setIntegral_congr_fun (hQ.compl.diff measurableSet_ball)
+      intro x hx
+      have h : x ∈ Rᶜ := hx.2
+      simp [H, H', V, h]
+    rw [he]
+    have hs : Qᶜ \ R ⊆ Rᶜ := fun _ hx => hx.2
+    have hb := setIntegral_mono_set (s := Qᶜ \ R) (t := Rᶜ)
+      (((hc.const_mul a).sub (hEi.const_mul t)).abs.integrableOn)
+      (Eventually.of_forall fun x => abs_nonneg (a*K x c - t*indicatorIntegral μ K E x))
+      (Eventually.of_forall hs)
+    exact hb.trans (atomic_replacement_tail μ K hK c E hE d ha ht hr hC hsub hm hgrowth hsize hreg)
+  change (∫ x in Qᶜ, H x ∂μ) ≤ _
+  rw [← integral_inter_add_sdiff measurableSet_ball hHi.integrableOn]
+  linarith
+
+/-- Weak type for a finite positive atomic potential. The argument uses
+the integrated Cotlar bound, finite ball allocation, and cancellation. -/
+theorem finite_atomic_weak_one [MetricSpace X] [SecondCountableTopology X] [BorelSpace X]
+    (μ : Measure X) [IsFiniteMeasure μ] (K : X → X → ℝ)
+    (hK : Measurable (Function.uncurry K)) (hsym : ∀ x y, K x y = K y x)
+    (hrow : ∀ x, Integrable (K x) μ) (d : ℕ)
+    {B C G D₀ D₁ : ℝ} (hB : 0 ≤ B) (hC : 0 ≤ C) (hG : 0 ≤ G)
+    (hD₀ : 0 ≤ D₀) (hD₁ : 0 ≤ D₁) (hbound : ∀ x, (∫ y, |K x y| ∂μ) ≤ B)
+    (hsphere : ∀ x r, μ (Metric.sphere x r) = 0)
+    (hgrowth : ∀ x s, 0 < s → μ.real (Metric.ball x s) ≤ G * s^d)
+    (hsize : ∀ x y, y ≠ x → |K x y| ≤ C / (dist y x)^d)
+    (hreg : ∀ x z y, y ≠ x → dist x z ≤ dist x y / 2 →
+      |K x y - K z y| ≤ C * dist x z / (dist x y)^(d+1))
+    (hCotlar : ∀ E F, MeasurableSet E → MeasurableSet F →
+      (∫ x in E, (⨆ s : {s : ℝ // 0 < s},
+        ENNReal.ofReal |truncatedIndicator μ K F s.val x|).toReal ∂μ) ≤
+          D₀ * μ.real E + D₁ * Real.sqrt (μ.real E * μ.real F))
+    (c : ℕ → X) (a : ℕ → ℝ) (n : ℕ) (ha : ∀ j < n, 0 < a j)
+    {s : ℝ} (hs : 0 < s) :
+    μ.real {x | s < |∑ j ∈ Finset.range n, a j * K x (c j)|} ≤
+      (3 + 2*C*G*(2:ℝ)^d) * (2*(D₀ + D₁ + C*G*(3:ℝ)^d) + 2) *
+        (∑ j ∈ Finset.range n, a j) / s := by
+  let I := Finset.range n
+  let m := ∑ j ∈ I, a j
+  let D : ℝ := 2*C*G*(2:ℝ)^d
+  let P : ℝ := D₀ + D₁ + C*G*(3:ℝ)^d
+  let L := 2*P + 1
+  let t := s/(L+1)
+  let U (x : X) := ∑ j ∈ I, a j * K x (c j)
+  have hD : 0 ≤ D := by dsimp [D]; positivity
+  have hP : 0 ≤ P := by dsimp [P]; positivity
+  have hLp : 0 < L+1 := by dsimp [L]; linarith
+  have ht : 0 < t := div_pos hs hLp
+  have hm : 0 ≤ m := Finset.sum_nonneg fun j hj => (ha j (Finset.mem_range.1 hj)).le
+  have heq : (L+1)*t = s := by dsimp [t]; field_simp
+  have hfinish : (3+D)*m/t =
+      (3 + 2*C*G*(2:ℝ)^d) * (2*(D₀ + D₁ + C*G*(3:ℝ)^d) + 2) * m / s := by
+    dsimp [t, L, P, D]
+    rw [div_div_eq_mul_div]
+    ring
+  change μ.real {x | s < |U x|} ≤ _
+  rw [← hfinish]
+  by_cases hbig : μ.real univ ≤ m/t
+  · refine (ENNReal.toReal_mono (measure_ne_top μ _) (measure_mono (subset_univ _))).trans
+      (hbig.trans ?_)
+    rw [mul_div_assoc]
+    exact le_mul_of_one_le_left (div_nonneg hm ht.le) (by linarith)
+  obtain ⟨r, hr, htotal⟩ := exists_allocatedBalls μ hsphere c (fun j => a j / t) n
+    (fun j hj => div_pos (ha j hj) ht) (by
+      simp_rw [← Finset.sum_div]
+      exact lt_of_not_ge hbig)
+  let Q := allocatedBalls c r n
+  let E (j : ℕ) := Metric.ball (c j) (r j) \ allocatedBalls c r j
+  let R (j : ℕ) := Metric.ball (c j) (2*r j)
+  let Vj (j : ℕ) := (R j)ᶜ.indicator (indicatorIntegral μ K (E j))
+  let V (x : X) := ∑ j ∈ I, Vj j x
+  have hQ : MeasurableSet Q := measurableSet_allocatedBalls c r n
+  have hE (j : ℕ) : MeasurableSet (E j) :=
+    measurableSet_ball.diff (measurableSet_allocatedBalls c r j)
+  have hrp {j : ℕ} (hj : j ∈ I) : 0 < r j := (hr j (Finset.mem_range.1 hj)).1
+  have hmass : μ.real Q = m/t := by simpa [Q, m, I, Finset.sum_div] using htotal
+  have hcover {j : ℕ} (hj : j ∈ I) : Metric.ball (c j) (r j) ⊆ Q :=
+    fun x hx => mem_iUnion.2 ⟨j, mem_iUnion.2 ⟨Finset.mem_range.1 hj, hx⟩⟩
+  have hUnion : (⋃ j ∈ I, E j) = Q := by
+    simpa only [I, E, Q, Finset.mem_range] using iUnion_allocatedCells c r n
+  have hdis : Set.PairwiseDisjoint (↑I) E :=
+    fun i _ j _ hij => allocatedCells_pairwise c r hij
+  have hsumMass : (∑ j ∈ I, μ.real (E j)) = μ.real Q := by
+    calc
+      _ = ∑ j ∈ I, a j / t := by
+        apply Finset.sum_congr rfl
+        exact fun j hj => (hr j (Finset.mem_range.1 hj)).2
+      _ = _ := by rw [← Finset.sum_div, hmass]
+  have hUm : Measurable U := Finset.measurable_sum _ fun j _ =>
+    measurable_const.mul (hK.comp (measurable_id.prodMk measurable_const))
+  have hcol (j : ℕ) : Integrable (fun x => a j * K x (c j)) μ :=
+    ((hrow (c j)).const_mul (a j)).congr
+      (Eventually.of_forall fun x => congrArg (a j * ·) (hsym (c j) x))
+  have hUi : Integrable U μ := integrable_finsetSum I fun j _ => hcol j
+  have hIm (j : ℕ) : Measurable (indicatorIntegral μ K (E j)) := by
+    have he : truncatedIndicator μ K (E j) 0 = indicatorIntegral μ K (E j) := by
+      funext x
+      simp [truncatedIndicator, indicatorIntegral]
+    exact he ▸ measurable_truncatedIndicator μ K hK _ (hE j) 0
+  have hVm : Measurable V := Finset.measurable_sum _ fun j _ =>
+    (hIm j).indicator measurableSet_ball.compl
+  have hVi (j : ℕ) : Integrable (Vj j) μ := by
+    apply Integrable.indicator _ measurableSet_ball.compl
+    refine (integrable_const B).mono' (hIm j).aestronglyMeasurable
+      (Eventually.of_forall fun x => ?_)
+    rw [Real.norm_eq_abs]
+    exact abs_integral_le_integral_abs.trans ((setIntegral_le_integral (hrow x).abs
+      (Eventually.of_forall fun y => abs_nonneg (K x y))).trans (hbound x))
+  have hVint : Integrable V μ := integrable_finsetSum I fun j _ => hVi j
+  have herr : (∫ x in Qᶜ, |U x - t*V x| ∂μ) ≤ D*m := by
+    let W (j : ℕ) (x : X) := a j * K x (c j) - t*Vj j x
+    have hWi (j : ℕ) : Integrable (W j) μ := (hcol j).sub ((hVi j).const_mul t)
+    have he (x : X) : U x - t*V x = ∑ j ∈ I, W j x := by
+      simp [U, V, W, Finset.sum_sub_distrib, Finset.mul_sum]
+    calc
+      _ ≤ ∫ x in Qᶜ, ∑ j ∈ I, |W j x| ∂μ := by
+        refine integral_mono ((hUi.sub (hVint.const_mul t)).abs.integrableOn)
+          (integrable_finsetSum I fun j _ => (hWi j).abs.integrableOn) fun x => ?_
+        rw [he]
+        exact Finset.abs_sum_le_sum_abs _ _
+      _ = ∑ j ∈ I, ∫ x in Qᶜ, |W j x| ∂μ :=
+        integral_finsetSum I (fun j _ => (hWi j).abs.integrableOn)
+      _ ≤ ∑ j ∈ I, D * a j := by
+        apply Finset.sum_le_sum
+        intro j hj
+        have h := atomic_cell_error μ K hK hsym hrow hbound (c j) (E j) Q (hE j) hQ d
+          (ha j (Finset.mem_range.1 hj)).le ht (hrp hj) hC sdiff_subset (hcover hj)
+          (hr j (Finset.mem_range.1 hj)).2 (hgrowth (c j))
+          (fun x y hxy => by rw [dist_comm x y]; exact hsize x y hxy.symm)
+          (fun x y hx hy => by
+            rw [hsym x (c j), hsym x y, dist_comm x (c j)]
+            exact hreg (c j) y x hx (by simpa only [dist_comm (c j) x] using hy))
+        exact h.trans_eq (by dsimp [D]; ring)
+      _ = _ := by rw [Finset.mul_sum]
+  have hp (F : Set X) (hF : MeasurableSet F) :
+      |∫ x in F, V x ∂μ| ≤ P*(μ.real Q + Real.sqrt (μ.real Q * μ.real F)) := by
+    let T (x : X) := (⨆ u : {u : ℝ // 0 < u},
+      ENNReal.ofReal |truncatedIndicator μ K F u.val x|).toReal
+    have hTB (x : X) : (⨆ u : {u : ℝ // 0 < u},
+        ENNReal.ofReal |truncatedIndicator μ K F u.val x|) ≤ ENNReal.ofReal B := by
+      apply iSup_le
+      intro u
+      apply ENNReal.ofReal_le_ofReal
+      exact abs_integral_le_integral_abs.trans ((setIntegral_le_integral (hrow x).abs
+        (Eventually.of_forall fun y => abs_nonneg (K x y))).trans (hbound x))
+    have hTi : Integrable T μ :=
+      (integrable_const B).mono'
+        (measurable_indicator_maximalTruncation μ K hK hrow F hF).ennreal_toReal.aestronglyMeasurable
+        (Eventually.of_forall fun x => by
+          rw [Real.norm_eq_abs, abs_of_nonneg ENNReal.toReal_nonneg, ← ENNReal.toReal_ofReal hB]
+          exact ENNReal.toReal_mono ENNReal.ofReal_ne_top (hTB x))
+    have hsumT : (∑ j ∈ I, ∫ x in E j, T x ∂μ) = ∫ x in Q, T x ∂μ := by
+      rw [← hUnion]
+      exact (integral_biUnion_finset I (fun j _ => hE j) hdis
+        (fun j _ => hTi.integrableOn)).symm
+    calc
+      _ = |∑ j ∈ I, ∫ x in F, Vj j x ∂μ| := by
+        rw [show (∫ x in F, V x ∂μ) = _ from
+          integral_finsetSum I (fun j _ => (hVi j).integrableOn)]
+      _ ≤ ∑ j ∈ I, |∫ x in F, Vj j x ∂μ| := Finset.abs_sum_le_sum_abs _ _
+      _ ≤ ∑ j ∈ I, ((∫ x in E j, T x ∂μ) + (C*G*(3:ℝ)^d) * μ.real (E j)) := by
+        apply Finset.sum_le_sum
+        intro j hj
+        unfold Vj
+        rw [setIntegral_indicator measurableSet_ball.compl, ← Set.sdiff_eq]
+        exact atomic_cell_signed_test μ K hK hsym hrow hB hbound hC (hrp hj)
+          (c j) d hgrowth hsize (E j) F (hE j) hF sdiff_subset
+      _ = (∫ x in Q, T x ∂μ) + (C*G*(3:ℝ)^d) * μ.real Q := by
+        rw [Finset.sum_add_distrib, hsumT, ← Finset.mul_sum, hsumMass]
+      _ ≤ _ := by
+        have hh := hCotlar Q F hQ hF
+        change (∫ x in Q, T x ∂μ) ≤ _ at hh
+        have hQ₀ : 0 ≤ μ.real Q := ENNReal.toReal_nonneg
+        have hCG : 0 ≤ C*G*(3:ℝ)^d := by positivity
+        dsimp only [P]
+        nlinarith [mul_nonneg hQ₀ hD₁,
+          mul_nonneg hD₀ (Real.sqrt_nonneg (μ.real Q * μ.real F)),
+          mul_nonneg hCG (Real.sqrt_nonneg (μ.real Q * μ.real F))]
+  rw [← heq]
+  exact atomic_tail_at_multiple μ U V hUm hVm hUi hVint Q hQ hm ht hP hD
+    (by dsimp [L]; linarith) hmass herr hp
+
 end Mazya60.Direct
 #print axioms Mazya60.Direct.mass_of_large_average
 #print axioms Mazya60.Direct.real_mass_union_le
@@ -284,3 +634,7 @@ end Mazya60.Direct
 #print axioms Mazya60.Direct.atomic_replacement_pointwise
 #print axioms Mazya60.Direct.atomic_replacement_tail
 #print axioms Mazya60.Direct.atomic_intervening_annulus
+#print axioms Mazya60.Direct.atomic_cell_test_pointwise
+#print axioms Mazya60.Direct.atomic_cell_signed_test
+#print axioms Mazya60.Direct.atomic_cell_error
+#print axioms Mazya60.Direct.finite_atomic_weak_one
