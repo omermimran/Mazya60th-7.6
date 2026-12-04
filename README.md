@@ -6,30 +6,19 @@ is [`Mazya60.DirectTarget.problem60_last_coordinate_lebesgue`][main].
 
 ## Main Result
 
-Let $n>3$ and let $a$ be a measurable function on $\mathbb{R}^n$. Set
+**Theorem.** Let $n>3$ and let $a:\mathbb{R}^n\to\mathbb{C}$ be measurable. The inequality
 
-$$D=\partial_{x_n},\qquad L=I-\Delta,\qquad d\mu=|a|^2,dx.$$
+$$\|a\partial_{x_n}u\|_{L^2(\mathbb{R}^n)}\leq C\|u\|_{H^2(\mathbb{R}^n)}$$
 
-Equip $H^2(\mathbb{R}^n)$ with the equivalent Hilbert norm $|u|_{H^2}=|Lu|_2$.
+holds for every $u\in C_c^\infty(\mathbb{R}^n)$ with a uniform constant $C<\infty$ if and only if
 
-Define the frequency weight
+$$J(a)<\infty,$$
 
-$$m(\xi)=\frac{4\pi^2\xi_n^2}{(1+4\pi^2|\xi|^2)^2}.$$
+where
 
-For $a\in L^2_{\mathrm{loc}}(\mathbb{R}^n)$ and compact $E\subset\mathbb{R}^n$, let $\mu_E=\mathbf{1}_E\mu$. Define the restricted Fourier-energy constant
+$$J(a)=\sup_{\substack{E\subset\mathbb{R}^n\text{ compact}\\\int_E|a(x)|^2dx>0}}\frac{\displaystyle\int_{\mathbb{R}^n}\frac{4\pi^2\xi_n^2}{(1+4\pi^2|\xi|^2)^2}\left|\int_E e^{-2\pi i x\cdot\xi}|a(x)|^2\,dx\right|^2\,d\xi}{\displaystyle\int_E|a(x)|^2\,dx}.$$
 
-$$J(a)=\sup_{\substack{E\subset\mathbb{R}^n\text{ compact}\\mu(E)>0}}\frac{\displaystyle\int_{\mathbb{R}^n}m(\xi)|\widehat{\mu_E}(\xi)|^2,d\xi}{\mu(E)}.$$
-
-Here the Fourier transform uses the convention
-
-$$\widehat{\mu_E}(\xi)=\int_E e^{-2\pi i x\cdot\xi}|a(x)|^2,dx.$$
-
-Set $J(a)=\infty$ if $a\notin L^2_{\mathrm{loc}}(\mathbb{R}^n)$, and take the supremum of the empty family to be zero.
-
-For compact $E\subset\mathbb{R}^n$, define the directional capacity
-
-$$\operatorname{Cap}_D(E)=\inf\left{|Lu|_2^2:u\in C_c^\infty(\mathbb{R}^n;\mathbb{R}),\ Du\geq 1\text{ on }E\right}.$$
-
+We set $J(a)=\infty$ if $a\notin L^2_{\mathrm{loc}}(\mathbb{R}^n)$, with the supremum of the empty family taken to be zero.
 The Fourier transform uses the phase $e^{-2\pi i x\cdot\xi}$. Lean expresses
 Lebesgue measurability as `AEMeasurable a volume`. The proof shows that
 replacing the coefficient by an almost-everywhere equal Borel representative
