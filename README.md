@@ -75,6 +75,23 @@ The recorded fresh serial run compiled all **50** project modules. The audit
 checked **812** declarations against the allowlist `propext`,
 `Classical.choice`, and `Quot.sound`.
 
+## Axiom declaration
+
+The final theorem’s transitive axiom dependencies are:
+
+- `propext` — propositional extensionality
+- `Classical.choice` — classical choice
+- `Quot.sound` — soundness of quotient types
+
+The audit found no `sorryAx` or custom axioms among the project declarations.
+To inspect the final theorem in a Lean file with the project built, use:
+
+```lean
+import MazyaProblem60
+
+#print axioms Mazya60.DirectTarget.problem60_last_coordinate_lebesgue
+```
+
 ## AI assistance and verification status
 
 OpenAI’s ChatGPT and Codex were used in developing and checking parts of the
