@@ -23,8 +23,7 @@ Here $d\mu=|a|^2\,dx$, $\mu_E=\mathbf{1}_E\mu$, and the Fourier transform of the
 $$\widehat{\mu_E}(\xi)=\int_E e^{-2\pi i x\cdot\xi}|a(x)|^2\,dx.$$
 
 We set $J(a)=\infty$ if $a\notin L^2_{\mathrm{loc}}(\mathbb{R}^n)$, with the supremum of the empty family taken to be zero.
-The Fourier transform uses the phase $e^{-2\pi i x\cdot\xi}$. Lean expresses
-Lebesgue measurability as `AEMeasurable a volume`. The proof shows that
+Lean expresses Lebesgue measurability as `AEMeasurable a volume`. The proof shows that
 replacing the coefficient by an almost-everywhere equal Borel representative
 preserves the bounds and their constants. The Sobolev estimate is encoded
 in squared form. See the [target definitions](MazyaDirectTarget.lean) and
