@@ -16,7 +16,11 @@ $$J(a)<\infty,$$
 
 where
 
-$$J(a)=\sup_{\substack{E\subset\mathbb{R}^n\text{ compact}\\\int_E|a(x)|^2dx>0}}\frac{\displaystyle\int_{\mathbb{R}^n}\frac{4\pi^2\xi_n^2}{(1+4\pi^2|\xi|^2)^2}\left|\int_E e^{-2\pi i x\cdot\xi}|a(x)|^2\,dx\right|^2\,d\xi}{\displaystyle\int_E|a(x)|^2\,dx}.$$
+$$J(a)=\sup_{\substack{E\subset\mathbb{R}^n\text{ compact}\\\mu(E)>0}}\frac{\int_{\mathbb{R}^n}\frac{4\pi^2\xi_n^2}{(1+4\pi^2|\xi|^2)^2}|\widehat{\mu_E}(\xi)|^2\,d\xi}{\mu(E)}.$$
+
+Here $d\mu=|a|^2\,dx$, $\mu_E=\mathbf{1}_E\mu$, and the Fourier transform of the restricted measure is given by
+
+$$\widehat{\mu_E}(\xi)=\int_E e^{-2\pi i x\cdot\xi}|a(x)|^2\,dx.$$
 
 We set $J(a)=\infty$ if $a\notin L^2_{\mathrm{loc}}(\mathbb{R}^n)$, with the supremum of the empty family taken to be zero.
 The Fourier transform uses the phase $e^{-2\pi i x\cdot\xi}$. Lean expresses
