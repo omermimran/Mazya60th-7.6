@@ -1,38 +1,93 @@
-# Maz'ya Problem 60 — direct proof formalization
+# Maz’ya Problem 60 in Lean 4
+
+This repository gives a Lean-verified Fourier-energy criterion for the Sobolev
+multiplier inequality in [Maz’ya’s Problem 60, §7.6][mazya]. The main theorem
+is [`Mazya60.DirectTarget.problem60_last_coordinate_lebesgue`][main].
+
+## The result
+
+Let $n>3$ and let $a\colon\mathbb R^n\to\mathbb R$ be Lebesgue measurable.
+There is a finite constant $c$ such that
+
+$$
+\|a\,\partial_{x_n}u\|_{L^2(\mathbb R^n)}
+\le c\|u\|_{W^{2,2}(\mathbb R^n)}
+\quad\text{for every } u\in C_c^\infty(\mathbb R^n;\mathbb R)
+$$
+
+if and only if $a\in L^2_{\mathrm{loc}}$ and there is a finite $J$ such that,
+for every compact $K\subset\mathbb R^n$,
+
+$$
+\int_{\mathbb R^n}
+\frac{4\pi^2\xi_n^2}{(1+4\pi^2|\xi|^2)^2}
+\left|\widehat{\mu_K}(\xi)\right|^2\,d\xi
+\le J\,\mu_K(\mathbb R^n),
+\qquad d\mu_K=\mathbf 1_K |a|^2\,dx.
+$$
+
+The Fourier transform uses the phase $e^{-2\pi i x\cdot\xi}$. Lean expresses
+Lebesgue measurability as `AEMeasurable a volume`. The proof shows that
+replacing the coefficient by an almost-everywhere equal Borel representative
+preserves the bounds and their constants. The Sobolev estimate is encoded
+in squared form. See the [target definitions](MazyaDirectTarget.lean) and
+the [Sobolev norm comparison](MazyaDirectSobolevNorm.lean).
+
+## Proof map
+
+| Entry point | What it establishes |
+| --- | --- |
+| [`problem60_sobolev_lebesgue`][main] | Equivalence of the strong Sobolev estimate, Fourier testing, weak trace estimate, and directional capacity bound. |
+| [`restrictedTesting`](MazyaDirectTesting.lean) | The quantitative restricted-testing theorem from the direct argument, using maximal estimates, Cotlar’s inequality, atomic approximation, interpolation, and duality. |
+| [`MazyaDirectWeightedBessel.lean`](MazyaDirectWeightedBessel.lean) | The weighted Bessel kernel and its positive Fourier quadratic form. |
+| [`MazyaDirectFourierCapacity.lean`](MazyaDirectFourierCapacity.lean) | The quantitative implications among Fourier testing, capacity domination, and the strong bound. |
+| [`quantitative`](MazyaDirectLocalization.lean) | The global capacity-to-strong bound with a constant depending only on dimension. |
 
 The mathematical specification is *A Fourier-Energy and Capacitary
-Characterization of Directional Sobolev Multipliers*, Version 2.
+Characterization of Directional Sobolev Multipliers*, Version 2. The
+[verification ledger](VERIFICATION.md) describes the proof and its scope,
+including the localization by averaging translated cutoffs.
 
-Run `lake build` from this directory to build the project with the pinned
-Lean and Mathlib versions. Run `./verify-project.py` with Python 3.11 or
-later for a clean build and an axiom audit. The verifier preserves dependency
-builds and removes this project's generated build directory. The
-[compilation order](BUILD_ORDER.md) records every local import and the
-[verification ledger](VERIFICATION.md) records the checked results.
+## Reproduce verification
 
-The following tables record the initial implementation plan. See the
-verification ledger for newer results.
+Install Lean through Elan and use Python 3.11 or later. The repository pins
+Lean `v4.37.0-rc1` and the Mathlib revision in
+[`lake-manifest.json`](lake-manifest.json). From the directory containing
+`lakefile.toml`, obtain the pinned dependency artifacts if needed:
 
-## New modules and obligations
+```sh
+lake exe cache get
+```
 
-| File | Proof scripts included | Unproved connection / limitation |
-|---|---|---|
-| MazyaDirectRestricted | Gram Cauchy–Schwarz, sign splitting, arbitrary restricted absolute L1, weak-L2 from restricted absolute bound | Build Gram vectors and pairing for the weighted Bessel operator. Constant 2 used instead of sqrt(2). |
-| MazyaDirectCotlar | Existence of a first doubling index, finite shell sum, local average bound and combination of errors | Instantiate normalized sequence with actual ball masses, prove annular integral and far-field comparison, construct truncations and maximal function. |
-| MazyaDirectMaximal | High-part integral bound, weak-L2 transfer from a pointwise split and weak-(1,1) | Construct the modified maximal operator, prove measurable rational-radius supremum, weak-(1,1) by covering and low-part bound. The restricted test gives a slightly shorter high-part estimate than the manuscript's generic weak-L2 argument. |
-| MazyaDirectAtomic | Real-mass union bound, restricted Chebyshev, auxiliary distribution bound, atomic exceptional-set assembly | Produce disjoint sets by allocating ball masses; prove cancellation, integral error and signed testing using the actual kernel and Cotlar estimate. |
-| MazyaDirectInterpolation | Power integrals and weighted Hardy algebra, last numerical bound | Layer cake, Fubini/Tonelli, functional weighted Cauchy–Schwarz, weak-(1,1) + restricted weak-(2,2) interpolation, duality and final strong-L2 bound. |
-| MazyaDirectTarget | Exact definitions for the four finite bounds, restricted testing proposition for integer d and alpha=1, quantitative capacity-to-strong goal; necessity proof script | The three goal propositions are not theorems. Need complete strong sufficiency, duality and equivalences, zero cases, all optimal-constant comparisons and recovery of special case. |
+Then run the serial verifier:
 
-## Mathematical proof dependency ledger
+```sh
+./verify-project.py --manual-report COMPILATION_REPORT.md
+```
 
-1. Define test space, directional derivative, Bessel energy, capacity, measure and explicit Fourier energy on EuclideanSpace. New target uses positive finite constants for existence rather than potentially ambiguous ratios such as 0/0. Need equivalence to optimal-constant statements and equivalence of Bessel and conventional Sobolev norms. Real coefficients/functions first; complex extension separate.
-2. Necessary capacity estimate: previous version checked by user; new EuclideanSpace proof script needs checking. Abstract compact-to-weak and layer cake: existing modules. Instantiate with actual derivatives, scaling, measure regularity and finite energy. Fourier-energy identity for compact measures and duality still open in Lean.
-3. Restricted testing theorem: new scripts for portions of Sections 3.1–3.5. Still need actual geometry and kernel representation, covering, cancellation, atomic allocation, atomic approximation in L1, and full interpolation. The actual target is `Mazya60.DirectTarget.RestrictedTestingGoal`, not `cotlar_from_averages` or `atomic_tail_at_multiple`. Restricting to integer d and alpha=1 is enough for d=n-2. The target is a kernel inequality on bounded measurable functions; preliminary integrability and extension to real L2 must be formalized separately. No external T(1) axiom is planned.
-4. Differentiated Bessel kernel: reuse previous Bessel, KernelDifference, SpatialKernel, Fourier, HeatIntegrability, HeatSliceFourier files. The ConvolutionEnergy file has not been confirmed compiled in prior conversation. Need exact weighted convolution identification, positivity, self-adjointness, uniform size and Lipschitz bound in the forms expected by target.
-5. Scaled cutoff growth, bounded-density truncation, localization and global Sobolev result. Existing Localization is abstract; concrete derivatives, density, overlap and monotone convergence remain. Need uniform C depending only on n and cover A=0.
-6. Recover the transverse ball-growth criterion via partial Fourier transform and Schur bound (separate corollary).
+The verifier compiles one project module at a time with `lean -j1`, writes
+project artifacts to a fresh temporary directory, and audits transitive
+axioms. It reuses the compiled external dependencies. See the
+[compilation report](COMPILATION_REPORT.md) for per-module time and peak
+memory and the [build order](BUILD_ORDER.md) for the import graph.
 
-## Completion criterion
+The recorded fresh serial run compiled all **50** project modules. The audit
+checked **812** declarations against the allowlist `propext`,
+`Classical.choice`, and `Quot.sound`.
 
-A future theorem of type `Mazya60.DirectTarget.Problem60Goal` must be proved from Mathlib and completed local lemmas, without assuming `RestrictedTestingGoal`, `QuantitativeGoal`, or any other outstanding analytic statement. Separately prove `QuantitativeGoal`, all the manuscript's quantitative comparisons and its special-case corollary. Inspect the axioms and all assumptions of final theorems. The existing conditional T(1) theorem in MazyaEnergy is retained only as an older proof experiment, not as a dependency of the new route.
+## AI assistance and verification status
+
+OpenAI’s ChatGPT and Codex were used in developing and checking parts of the
+proof, drafting and revising text, and writing and debugging Lean code and
+verification scripts. The Lean kernel checks the formal statements and
+proofs in this repository. The compilation report records machine verification.
+Independent mathematical review of the manuscript is a separate step.
+
+## Reference
+
+V. Maz’ya, *Seventy Five (Thousand) Unsolved Problems in Analysis and Partial
+Differential Equations*, Integral Equations and Operator Theory **90** (2018),
+article 25, §7.6, Problem 60. [Original problem][mazya]
+
+[main]: MazyaProblem60.lean
+[mazya]: https://link.springer.com/content/pdf/10.1007%2Fs00020-018-2460-8.pdf#page=31
