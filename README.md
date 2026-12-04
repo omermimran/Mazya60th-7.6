@@ -4,27 +4,31 @@ This repository gives a Lean-verified Fourier-energy criterion for the Sobolev
 multiplier inequality in [Maz’ya’s Problem 60, §7.6][mazya]. The main theorem
 is [`Mazya60.DirectTarget.problem60_last_coordinate_lebesgue`][main].
 
-## The result
+## Main Result
 
-Let $n>3$ and let $a\colon\mathbb R^n\to\mathbb R$ be Lebesgue measurable.
-There is a finite constant $c$ such that
+Let $n>3$ and let $a$ be a measurable function on $\mathbb{R}^n$. Set
 
-$$
-\|a\,\partial_{x_n}u\|_{L^2(\mathbb R^n)}
-\le c\|u\|_{W^{2,2}(\mathbb R^n)}
-\quad\text{for every } u\in C_c^\infty(\mathbb R^n;\mathbb R)
-$$
+$$D=\partial_{x_n},\qquad L=I-\Delta,\qquad d\mu=|a|^2,dx.$$
 
-if and only if $a\in L^2_{\mathrm{loc}}$ and there is a finite $J$ such that,
-for every compact $K\subset\mathbb R^n$,
+Equip $H^2(\mathbb{R}^n)$ with the equivalent Hilbert norm $|u|_{H^2}=|Lu|_2$.
 
-$$
-\int_{\mathbb R^n}
-\frac{4\pi^2\xi_n^2}{(1+4\pi^2|\xi|^2)^2}
-\left|\widehat{\mu_K}(\xi)\right|^2\,d\xi
-\le J\,\mu_K(\mathbb R^n),
-\qquad d\mu_K=\mathbf 1_K |a|^2\,dx.
-$$
+Define the frequency weight
+
+$$m(\xi)=\frac{4\pi^2\xi_n^2}{(1+4\pi^2|\xi|^2)^2}.$$
+
+For $a\in L^2_{\mathrm{loc}}(\mathbb{R}^n)$ and compact $E\subset\mathbb{R}^n$, let $\mu_E=\mathbf{1}_E\mu$. Define the restricted Fourier-energy constant
+
+$$J(a)=\sup_{\substack{E\subset\mathbb{R}^n\text{ compact}\\mu(E)>0}}\frac{\displaystyle\int_{\mathbb{R}^n}m(\xi)|\widehat{\mu_E}(\xi)|^2,d\xi}{\mu(E)}.$$
+
+Here the Fourier transform uses the convention
+
+$$\widehat{\mu_E}(\xi)=\int_E e^{-2\pi i x\cdot\xi}|a(x)|^2,dx.$$
+
+Set $J(a)=\infty$ if $a\notin L^2_{\mathrm{loc}}(\mathbb{R}^n)$, and take the supremum of the empty family to be zero.
+
+For compact $E\subset\mathbb{R}^n$, define the directional capacity
+
+$$\operatorname{Cap}_D(E)=\inf\left{|Lu|_2^2:u\in C_c^\infty(\mathbb{R}^n;\mathbb{R}),\ Du\geq 1\text{ on }E\right}.$$
 
 The Fourier transform uses the phase $e^{-2\pi i x\cdot\xi}$. Lean expresses
 Lebesgue measurability as `AEMeasurable a volume`. The proof shows that
