@@ -1,6 +1,6 @@
 # Maz’ya Problem 60 in Lean 4
 
-This repository gives a Lean-verified Fourier-energy criterion for the Sobolev
+This repository gives a Lean4 formally proved Fourier-energy criterion for the Sobolev
 multiplier inequality in [Maz’ya’s Problem 60, §7.6][mazya]. The main theorem
 is [`Mazya60.DirectTarget.problem60_last_coordinate_lebesgue`][main].
 
